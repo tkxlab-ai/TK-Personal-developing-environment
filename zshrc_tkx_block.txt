@@ -50,7 +50,8 @@ alias c-y='codex --yolo'
 # ── 8. Tmux 防嵌套 ──────────────────────────────────────────
 if [[ -z "$TMUX" && -n "$PS1" ]]; then
     if [[ "$TERM_PROGRAM" != "vscode" && "$TERMINAL_EMULATOR" != "JetBrains-JediTerm" ]]; then
-        tmux attach-session -t workspace 2>/dev/null || tmux new-session -s workspace
+        # tmux 缺失或起不来时留在当前 shell（不用 exec：exec 失败会直接关掉登录会话）；正常 detach/退出后关闭终端
+        command -v tmux >/dev/null 2>&1 && tmux new-session -A -s workspace && exit
     fi
 fi
 

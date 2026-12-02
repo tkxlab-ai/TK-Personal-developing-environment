@@ -22,7 +22,15 @@
 # --- Paths: per-UID inside $TMPDIR ---
 _uid=$(id -u 2>/dev/null) || _uid=unknown
 [ -z "$_uid" ] && _uid=unknown
-_tmp="${TMPDIR:-/tmp}"
+# Private per-user directory for the cache, the lock and the public-IP cache: nobody else can place a symlink or a
+# directory inside it, so no write, move or delete below can be redirected. It must be a real directory owned by
+# this user; otherwise show a marker and stop.
+_tmp="${TMPDIR:-/tmp}/tmux_sys_stats.${_uid}.d"
+[ -e "$_tmp" ] || [ -L "$_tmp" ] || mkdir -m 700 "$_tmp" 2>/dev/null
+if [ -L "$_tmp" ] || [ ! -d "$_tmp" ] || [ ! -O "$_tmp" ] || ! chmod 700 "$_tmp" 2>/dev/null; then
+    printf '#[fg=red,bold] !CACHE-DIR #[default]'
+    exit 0
+fi
 CACHE="$_tmp/tmux_sys_stats.${_uid}.cache"
 LOCK="$_tmp/tmux_sys_stats.${_uid}.lock"
 # Note: pub IP cache holds the machine's public IP (PII-ish). Per-UID path means
@@ -109,10 +117,20 @@ else
     printf '#[fg=colour244] (loading) #[default]'
 fi
 
+# Modification time of a file in epoch seconds, 0 if unknown. GNU stat's "-f" means "file system status"
+# (it prints file system details and fails), so the stat flavour is picked by OS.
+_mtime() {
+    case "$(uname -s)" in
+        Darwin|*BSD) _mt=$(stat -f %m "$1" 2>/dev/null) ;;
+        *) _mt=$(stat -c %Y "$1" 2>/dev/null) ;;
+    esac
+    case "$_mt" in ''|*[!0-9]*) echo 0 ;; *) echo "$_mt" ;; esac
+}
+
 # --- Step 2: decide whether a refresh is due ---
 need_refresh=1
 if [ -f "$CACHE" ]; then
-    mtime=$(stat -f %m "$CACHE" 2>/dev/null || stat -c %Y "$CACHE" 2>/dev/null || echo 0)
+    mtime=$(_mtime "$CACHE")
     age=$(( $(date +%s) - mtime ))
     [ "$age" -lt "$TTL" ] && need_refresh=0
 fi
@@ -121,8 +139,8 @@ fi
 # --- Step 3: stale-lock recovery (with ownership check) ---
 # Only reclaim a lock if (a) it's older than the threshold AND (b) the recorded
 # PID is actually dead. This prevents wrongly evicting a slow legitimate sample.
-if [ -d "$LOCK" ]; then
-    lock_mtime=$(stat -f %m "$LOCK" 2>/dev/null || stat -c %Y "$LOCK" 2>/dev/null || echo 0)
+if [ -d "$LOCK" ] && [ ! -L "$LOCK" ]; then
+    lock_mtime=$(_mtime "$LOCK")
     lock_age=$(( $(date +%s) - lock_mtime ))
     if [ "$lock_age" -gt "$STALE_LOCK_SEC" ]; then
         old_pid=$(cat "$LOCK/pid" 2>/dev/null)
@@ -166,7 +184,7 @@ my_pid=$$
     # ============================================================
     pubip_needs_refresh=1
     if [ -f "$PUB_IP_CACHE" ]; then
-        pubip_mtime=$(stat -f %m "$PUB_IP_CACHE" 2>/dev/null || stat -c %Y "$PUB_IP_CACHE" 2>/dev/null || echo 0)
+        pubip_mtime=$(_mtime "$PUB_IP_CACHE")
         pubip_age=$(( $(date +%s) - pubip_mtime ))
         [ "$pubip_age" -lt "$PUB_IP_TTL" ] && pubip_needs_refresh=0
     fi
@@ -306,7 +324,7 @@ my_pid=$$
     tmpfile=$(mktemp "${CACHE}.XXXXXX" 2>/dev/null)
     if [ -z "$tmpfile" ]; then
         # mktemp failed — drop a visible error cache so the bar shows it.
-        printf '#[fg=red,bold] !MKTEMP-ERR #[default]' > "$CACHE" 2>/dev/null
+        :  # keep the old cache: no direct write to the cache path
     else
         if printf '%s#[fg=colour244]│#[fg=green]  CPU %d%% #[fg=colour244]│#[fg=magenta]  MEM %d%% #[fg=colour244]│#[fg=yellow] 󰕮 LOAD %d%% #[fg=colour244]│#[fg=cyan]  %s #[default]' \
                 "$err_seg" "$cpu" "$mem" "$load_pct" "$procs" \
@@ -315,7 +333,11 @@ my_pid=$$
             :  # success
         else
             rm -f "$tmpfile" 2>/dev/null
-            printf '#[fg=red,bold] !CACHE-WRITE-ERR #[default]' > "$CACHE" 2>/dev/null
+            errtmp=$(mktemp "${CACHE}.XXXXXX" 2>/dev/null)
+            if [ -n "$errtmp" ]; then
+                { printf '#[fg=red,bold] !CACHE-WRITE-ERR #[default]' > "$errtmp" 2>/dev/null \
+                  && mv "$errtmp" "$CACHE" 2>/dev/null; } || rm -f "$errtmp" 2>/dev/null
+            fi
         fi
     fi
 ) </dev/null >/dev/null 2>&1 &
