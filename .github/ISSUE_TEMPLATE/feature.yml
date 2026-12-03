@@ -1,0 +1,35 @@
+name: Feature request
+description: Suggest a change to the tmux setup or the other files
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would it solve?
+      description: What you are trying to do, and what gets in the way today
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: The settings or code you have in mind. A unified diff (`git diff` output) is welcome.
+    validations:
+      required: true
+
+  - type: input
+    id: env
+    attributes:
+      label: OS and tmux version
+      placeholder: macOS / tmux 3.6a
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: It works on tmux 3.2 as well as newer versions, or I explain why it cannot
+        - label: It adds no personal data (host names, addresses, user names, paths, keys)
+          required: true

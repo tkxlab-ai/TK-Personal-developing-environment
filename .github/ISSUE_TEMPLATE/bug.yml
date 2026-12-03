@@ -1,0 +1,73 @@
+name: Bug report
+description: Something in this setup does not work as described
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Please fill in every field; reports without enough detail may be closed.
+
+        **Security problems:** do not use this form. Use [private vulnerability reporting](https://github.com/tkxlab-ai/TK-Personal-developing-environment/security/advisories/new) instead.
+
+  - type: input
+    id: version
+    attributes:
+      label: Release
+      description: The release you installed (Releases page, or `git describe --tags` in your clone)
+      placeholder: v2.4.0
+    validations:
+      required: true
+
+  - type: dropdown
+    id: file
+    attributes:
+      label: File
+      options:
+        - tmux.conf
+        - sys_stats.sh
+        - trim_copy.sh
+        - tmux_auto_attach.sh
+        - ghostty.conf
+        - starship.toml
+        - Documentation
+    validations:
+      required: true
+
+  - type: input
+    id: env
+    attributes:
+      label: OS, tmux and terminal
+      description: Your OS version, the output of `tmux -V`, and your terminal
+      placeholder: Ubuntu 22.04 / tmux 3.2a / Ghostty 1.4.0
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: What you did, what you expected, and what happened
+      placeholder: |
+        1. ...
+        2. ...
+        Expected: ...
+        Actual: ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: output
+    attributes:
+      label: Output or screenshot
+      description: Error messages, the output of `tmux show-messages`, or a screenshot. Remove IP addresses, host names and paths first.
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I removed IP addresses, host names, user names and secrets from this report
+          required: true
+        - label: I read the troubleshooting list and the FAQ in the README
+          required: true
